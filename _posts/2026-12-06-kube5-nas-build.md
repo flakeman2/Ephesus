@@ -13,8 +13,9 @@ verification: "Devin Flake read, verified, and ran every command against the liv
 The cluster had compute, ingress, monitoring and three-replica storage, but no
 bulk storage and no Longhorn backup target. A single drive failure was covered;
 a cluster-wide mistake was not. `kube5` is the answer: a Raspberry Pi Compute
-Module 4 with five 4 TB drives, joined as the sixth node and built to be the NAS
-and backup target — not another Longhorn storage node.
+Module 4 on an **Axzez Interceptor v1.0** carrier with five 4 TB drives, joined
+as the sixth node and built to be the NAS and backup target — not another
+Longhorn storage node.
 
 This is the build log, including the part that matters more than the hardware:
 the array already existed, from 2022, and it did not come back cleanly.
@@ -28,10 +29,12 @@ reports were bad enough to stop: CRC errors, drives dying, weak cooling, and
 wear from repeatedly sliding bare drives into trayless connectors. A backplane
 is a convenience until it becomes the least reliable part of the system.
 
-So the drives are cabled **directly** to a JMB585 SATA controller on the CM4's
-PCIe lane. No backplane, no port multiplier, no tray. A 750 W Corsair RM750e
-(2025) powers the carrier and the five drives, which is overkill for the load
-but gives clean, quiet headroom. The unit sits open-frame on a shelf with two
+So the drives are cabled **directly** to the Axzez Interceptor's onboard
+JMB585 SATA controller — five SATA III ports on the CM4's PCIe lane. No
+backplane, no port multiplier, no tray. The Interceptor also brings four
+switched GbE ports; one is used for the node. A 750 W Corsair RM750e (2025)
+powers the carrier and the five drives, which is overkill for the load but
+gives clean, quiet headroom. The unit sits open-frame on a shelf with two
 push-pull fans; a printed cage is planned, in PLA, with a hard rule that the
 drives stay below 45 °C.
 
