@@ -174,19 +174,33 @@ That moved it to ~74–77 MB/s, now I/O-bound near the controller's practical
 limit. The full pass reads about 16 TB and writes about 4 TB — roughly 14 hours.
 The array stays unmounted while it runs.
 
-## Monitoring a 14-hour rebuild
+## Watching a 14-hour rebuild
 
 Nobody should watch `cat /proc/mdstat` for 14 hours. A small systemd service
-checks every five minutes, logs progress, warns when progress stalls, and warns
-when any member reaches 45 °C:
+checks every five minutes and pushes ntfy alerts to the same topic Alertmanager
+uses:
+
+- rebuild, resync, reshape, check and repair progress, speed and ETA;
+- a stall warning after fifteen minutes without movement;
+- a degraded array, missing members, or a member marked `faulty`;
+- SMART health and the pending, offline-uncorrectable, reallocated and CRC
+  counters on every member drive;
+- 45 °C on any drive, clearing at 42 °C so a drive at the limit does not flap.
+
+Each problem is sent once, re-sent only after six hours or when its detail
+changes, and closed with one "alert cleared" notification. The topic URL lives
+in a root-only file copied from the Alertmanager secret.
 
 ```
-2026-12-06T14:20:48-07:00 action=recover progress=1% done=121017720/7813770240 speed=n/aMiB/s stall=0
+2026-12-06T16:06:25-07:00 action=recover progress=13% done=1036602808/7813770240 speed=66MiB/s eta=13h 55m stall=0
 ```
 
-It exits when the array goes idle. `scripts/kube5-drive-health.sh` prints the
-serial map, SMART health, temperatures, non-zero error counters and md state in
-one read-only pass.
+The first version exited when the array went idle. This one keeps running: a
+drive that fails a month after the rebuild should page, not wait for someone to
+read `/proc/mdstat`.
+
+`scripts/kube5-drive-health.sh` still prints the serial map, SMART health,
+temperatures, non-zero error counters and md state in one read-only pass.
 
 One small cleanup along the way: the Ubuntu image ships `ModemManager` enabled
 and running on every node, with no WWAN hardware anywhere. It is now stopped,
