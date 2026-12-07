@@ -51,7 +51,7 @@ Wi-Fi and Bluetooth off at firmware level, `arm_freq=2000`,
 `over_voltage=6`, `gpu_mem=16`, and the CM4 carrier overlays
 (`otg_mode=1`, `audremap`, `spi-gpio40-45`).
 
-![Five drives, direct-connected](/assets/images/kube5/kube5-build-02.jpg "Five 4 TB Toshiba N300 drives on the JMB585 controller")
+![Five drives, direct-connected](/assets/images/kube5/kube5-build-02.jpg "CM4 with JMB585 controller direct connected to the Toshiba N300 drives")
 
 ## Verify the drives before trusting the array
 
