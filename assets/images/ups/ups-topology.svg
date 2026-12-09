@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" role="img" aria-labelledby="title desc">
+  <title id="title">Dramble power and shutdown topology</title>
+  <desc id="desc">Mains feeds one APC BR1000MS UPS, which powers dflake-nettop, kube1 to kube5, the switch and the router. The UPS connects by USB to dflake-nettop, where NUT runs upsd, upsmon and nut-exporter. At low battery upsmon halts the five agents over SSH, then dflake-nettop, and the UPS cuts output.</desc>
+  <style>
+    .bg { fill: #fbfcfe; }
+    .wire { fill: #fef3c7; stroke: #d97706; stroke-width: 2; rx: 8; }
+    .ups { fill: #fff7ed; stroke: #ea580c; stroke-width: 2; rx: 10; }
+    .nettop { fill: #eef2ff; stroke: #6366f1; stroke-width: 2; rx: 10; }
+    .pi { fill: #f8fafc; stroke: #64748b; stroke-width: 2; rx: 8; }
+    .svc { fill: #ecfeff; stroke: #0891b2; stroke-width: 2; rx: 8; }
+    .warn { fill: #fff1f2; stroke: #e11d48; stroke-width: 2; rx: 10; }
+    .h { font: 700 19px system-ui, sans-serif; fill: #0f172a; }
+    .t { font: 15px system-ui, sans-serif; fill: #1e293b; }
+    .s { font: 13px system-ui, sans-serif; fill: #475569; }
+    .k { font: 700 14px system-ui, sans-serif; fill: #9a3412; }
+    .b { font: 700 14px system-ui, sans-serif; fill: #4338ca; }
+    .red { fill: #be123c; font: 700 14px system-ui, sans-serif; }
+    .power { stroke: #d97706; stroke-width: 3; fill: none; marker-end: url(#p); }
+    .usb { stroke: #0891b2; stroke-width: 3; fill: none; stroke-dasharray: 7 5; }
+    .ssh { stroke: #e11d48; stroke-width: 2.5; fill: none; marker-end: url(#r); stroke-dasharray: 6 5; }
+  </style>
+  <defs>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#d97706"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#e11d48"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="900" height="560"/>
+
+  <text class="h" x="24" y="36">One UPS, one decision point</text>
+  <text class="s" x="24" y="58">Power flows down; the shutdown order flows back up.</text>
+
+  <rect class="wire" x="24" y="90" width="110" height="44"/>
+  <text class="t" x="48" y="118">mains</text>
+  <path class="power" d="M 134 112 L 170 112"/>
+
+  <rect class="ups" x="170" y="62" width="300" height="110"/>
+  <text class="k" x="186" y="88">APC Back-UPS Pro BR1000MS</text>
+  <text class="s" x="186" y="110">1000 VA / 600 W · 17% load (~102 W)</text>
+  <text class="s" x="186" y="132">~21 min at load · battery from 2021-08</text>
+  <text class="s" x="186" y="154">battery outlets, surge outlets, USB data port</text>
+
+  <rect class="nettop" x="540" y="62" width="320" height="150"/>
+  <text class="b" x="556" y="88">dflake-nettop · 192.168.0.44</text>
+  <text class="s" x="556" y="110">k3s server · control plane · UPS USB host</text>
+  <rect class="svc" x="556" y="122" width="88" height="38"/>
+  <text class="s" x="570" y="146">upsd</text>
+  <rect class="svc" x="654" y="122" width="88" height="38"/>
+  <text class="s" x="662" y="146">upsmon</text>
+  <rect class="svc" x="752" y="122" width="92" height="38"/>
+  <text class="s" x="760" y="146">exporter</text>
+  <text class="s" x="556" y="184">upsmon runs the shutdown · exporter serves :9199</text>
+  <text class="s" x="556" y="202">Prometheus on kube3 scrapes it, and dies with it</text>
+
+  <path class="usb" d="M 470 172 L 540 172"/>
+  <text class="s" x="486" y="164">USB</text>
+
+  <path class="power" d="M 320 172 L 320 250"/>
+  <path class="power" d="M 320 250 L 700 250 L 700 300"/>
+  <path class="power" d="M 320 250 L 320 430 L 540 430"/>
+
+  <rect class="pi" x="540" y="300" width="320" height="72"/>
+  <text class="t" x="556" y="326">kube1 · kube2 · kube3 · kube4 · kube5</text>
+  <text class="s" x="556" y="350">four Pi 4s + the CM4 NAS node, all on the UPS</text>
+
+  <path class="ssh" d="M 700 212 L 700 300"/>
+  <text class="red" x="710" y="262">SSH · sudo shutdown</text>
+
+  <rect class="pi" x="540" y="400" width="170" height="58"/>
+  <text class="t" x="556" y="424">switch + router</text>
+  <text class="s" x="556" y="446">stay up while the UPS does</text>
+
+  <text class="s" x="24" y="310">NUT also pushes each power</text>
+  <text class="s" x="24" y="328">event straight to ntfy, so</text>
+  <text class="s" x="24" y="346">the outage is reported after</text>
+  <text class="s" x="24" y="364">the cluster is gone.</text>
+
+  <rect class="warn" x="24" y="466" width="852" height="72"/>
+  <text class="red" x="40" y="492">low battery = 600 s of runtime or 30% charge</text>
+  <text class="s" x="40" y="514">upsmon runs ups-shutdown-all.sh: halt kube1–kube5 over SSH, wait, halt this host last.</text>
+  <text class="s" x="40" y="532">nutshutdown sees POWERDOWNFLAG and tells the UPS to cut output. Mains back → cold boot.</text>
+</svg>
