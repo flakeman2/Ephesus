@@ -40,7 +40,7 @@
   <text class="k" x="186" y="88">APC Back-UPS Pro BR1000MS</text>
   <text class="s" x="186" y="110">1000 VA / 600 W · 17% load (~102 W)</text>
   <text class="s" x="186" y="132">~21 min at load · battery from 2021-08</text>
-  <text class="s" x="186" y="154">battery outlets, surge outlets, USB data port</text>
+  <text class="s" x="186" y="154">battery and surge outlets, USB data port</text>
 
   <rect class="nettop" x="540" y="62" width="320" height="150"/>
   <text class="b" x="556" y="88">dflake-nettop · 192.168.0.44</text>
@@ -51,8 +51,8 @@
   <text class="s" x="662" y="146">upsmon</text>
   <rect class="svc" x="752" y="122" width="92" height="38"/>
   <text class="s" x="760" y="146">exporter</text>
-  <text class="s" x="556" y="184">upsmon runs the shutdown · exporter serves :9199</text>
-  <text class="s" x="556" y="202">Prometheus on kube3 scrapes it, and dies with it</text>
+  <text class="s" x="556" y="184">one host runs upsmon and the exporter</text>
+  <text class="s" x="556" y="202">Prometheus scrapes :9199 from kube3</text>
 
   <path class="usb" d="M 470 172 L 540 172"/>
   <text class="s" x="486" y="164">USB</text>
@@ -70,7 +70,7 @@
 
   <rect class="pi" x="540" y="400" width="170" height="58"/>
   <text class="t" x="556" y="424">switch + router</text>
-  <text class="s" x="556" y="446">stay up while the UPS does</text>
+  <text class="s" x="556" y="446">stays up with the UPS</text>
 
   <text class="s" x="24" y="310">NUT also pushes each power</text>
   <text class="s" x="24" y="328">event straight to ntfy, so</text>
