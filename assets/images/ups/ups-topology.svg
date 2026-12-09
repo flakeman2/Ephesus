@@ -30,7 +30,7 @@
   <rect class="bg" width="900" height="560"/>
 
   <text class="h" x="24" y="36">One UPS, one decision point</text>
-  <text class="s" x="24" y="58">Power flows down; the shutdown order flows back up.</text>
+  <text class="s" x="24" y="58">Power flows down; one host decides when it stops.</text>
 
   <rect class="wire" x="24" y="90" width="110" height="44"/>
   <text class="t" x="48" y="118">mains</text>

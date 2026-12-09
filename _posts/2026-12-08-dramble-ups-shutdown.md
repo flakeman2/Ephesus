@@ -24,8 +24,8 @@ That is not a power plan. That is a delayed power cut.
 ## The one thing that was not monitored
 
 The cluster already had Prometheus, Alertmanager, Grafana, node-exporter,
-kube-state-metrics, Longhorn and MetalLB metrics. It had **30 scrape targets**
-and a dashboard for each layer. The UPS had none. It was the single component
+kube-state-metrics, Longhorn and MetalLB metrics. It had **more than thirty
+scrape targets** and a dashboard for each layer. The UPS had none. It was the single component
 whose failure made every other dashboard irrelevant, and its state was
 available only by walking over and looking at the LCD.
 
@@ -73,7 +73,7 @@ administration (`id_rsa.kube`), which means there is no second source of truth
 about when to shut down, no LAN listener to secure, and no client configuration
 to drift on five nodes.
 
-![Power and shutdown topology](/assets/images/ups/ups-topology.svg "Power flows down from the UPS; the shutdown decision flows back up through one host")
+![Power and shutdown topology](/assets/images/ups/ups-topology.svg "Power flows down from the UPS; one host owns the decision to stop")
 
 `upsd` listens on `127.0.0.1:3493` only. The Prometheus exporter is a pod with
 `hostNetwork: true`, pinned to the nettop, so it reads over loopback and is
