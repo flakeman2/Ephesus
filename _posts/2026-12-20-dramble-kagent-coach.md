@@ -10,21 +10,29 @@ ai_models:
 verification: "Devin Flake reviewed this post and verified every command, output, and quoted reply against the live cluster before publishing."
 ---
 
-To test the activity webhook's idempotency, I posted the same run to my AI
-running coach twice. The database caught the duplicate ID and returned
-`{"status": "duplicate"}`, which is what the code was supposed to do. The
-coach caught something better. Its review of the second copy began:
+This week's project on the Dramble had one goal: **learn kagent**, the
+Kubernetes-native agent platform, by building something real on it. Not a
+hello-world agent from the docs — a thing I would actually use. I follow a
+training plan, I have a watch that could post workouts somewhere, and I have
+a morning when I need to know what today's session is. So the something was
+an AI running coach: one agent that keeps the plan, remembers every run and
+every complaint, reviews each workout as it arrives, and checks in every
+morning. One conversation, running on the Pis at home.
+
+The experiment worked, and the moment that convinced me is not any single
+feature. It is this: to test the activity webhook's idempotency, I posted
+the same run twice. The database caught the duplicate ID — that is just code.
+The coach caught it differently:
 
 > That second entry is almost certainly the same run synced twice — it sits
 > inside the first one start to finish, so I've counted one session, not two.
 
-No deduplication logic exists in the agent. It read two activity events that
-overlapped in time and reasoned about them, then carried on with the actual
-coaching question. That is the moment this project stopped being an
-integration test and started being a product.
+No deduplication logic exists in the agent. It read two overlapping events
+and reasoned about them, then carried on with the coaching question. That is
+the behaviour the week was for.
 
-The coach went from nothing to that sentence in one week. This is the build
-log: what it is, where it came from, and everything that broke along the way.
+This is the build log: what the coach is, where it came from, what kagent
+turned out to be under the hood, and everything that broke on the way.
 
 ![The kagent mark](/assets/images/kagent/logo-mark.png "The kagent project's mark. Image: kagent.dev, Apache-2.0.")
 
@@ -59,10 +67,11 @@ what it actually remembers.
 
 ## Where it came from
 
-I did not write this coach. [Adam Gordon Bell
-did](https://github.com/adamgordonbell/kagent-coach) — and his project has
-three generations worth telling, because the interesting part is what stayed
-the same.
+Learning a platform goes faster with a known-good application to port than
+with a blank page, so the experiment started from someone else's coach. [Adam
+Gordon Bell](https://github.com/adamgordonbell/kagent-coach) wrote this one,
+and his project has three generations worth telling, because the interesting
+part is what stayed the same.
 
 **v1** was a Lambda demo for a talk: EventBridge at 6am, a Strava webhook, one
 Lambda, GPT-4o, Slack — about a dollar a month. Its entire memory mechanism
@@ -76,13 +85,15 @@ thing that coaches.
 session, compaction as memory instead of S3 appends, the agent platform
 doing what the AWS glue used to do. Written against kagent 0.10.
 
-**v3** is my fork. kagent 1.0 had come out and nothing about v2 worked against
-it, so the week's job was porting it — and running it on ARM Pis instead of
-wherever the demos run. The fork is deliberate seam-cutting: **the fork repo
-owns the app source, the tests, and the image** (CI runs pytest and ruff on
-every PR, pushes an arm64 build to ghcr tagged `sha-<commit>`), and **the
-Dramble repo owns the manifests, the image pin, and the runbook**. One repo
-per thing that changes; a PR on each side of the seam when it moves.
+**v3** is my fork, and the port *was* the experiment: kagent 1.0 had just
+shipped, nothing about v2 worked against it, and dragging a real application
+across that break forces you through every layer of a platform — CRDs,
+controller, sandbox, wire protocol, database. It would also run on ARM Pis
+instead of wherever the demos run. The fork is deliberate seam-cutting: **the
+fork repo owns the app source, the tests, and the image** (CI runs pytest and
+ruff on every PR, pushes an arm64 build to ghcr tagged `sha-<commit>`), and
+**the Dramble repo owns the manifests, the image pin, and the runbook**. One
+repo per thing that changes; a PR on each side of the seam when it moves.
 
 Same coach, three substrates. What survived every generation is the design
 that matters: one conversation, everything the athlete says goes into it, and
