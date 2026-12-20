@@ -1,5 +1,5 @@
 ---
-title: "The coach remembers: kagent 1.0 on the Dramble"
+title: "The coach remembers: a week of kagent on the Dramble"
 date: 2026-12-20T00:00:00+00:00
 author: Devin Flake
 layout: post
@@ -23,76 +23,140 @@ overlapped in time and reasoned about them, then carried on with the actual
 coaching question. That is the moment this project stopped being an
 integration test and started being a product.
 
-The coach is a [kagent](https://kagent.dev) agent living on the Dramble — six
-k3s nodes at home: four Raspberry Pi 4s, a Compute Module 4 NAS node, and an
-amd64 nettop, all on v1.37.4. It has one session that never ends. Everything
-the athlete says — chat messages, the 06:30 morning check-in, every activity
-that arrives by webhook — lands in that single session, and kagent's session
-compaction is the coach's long-term memory: every few turns, older events are
-summarised into a coaching memory document that the model keeps reading. When
-I told it my legs were heavy near the end of a 10km, the next morning's
-check-in came back:
+The coach went from nothing to that sentence in one week. This is the build
+log: what it is, where it came from, and everything that broke along the way.
+
+![The kagent mark](/assets/images/kagent/logo-mark.png "The kagent project's mark. Image: kagent.dev, Apache-2.0.")
+
+## What the coach is
+
+The coach is an LLM agent that lives on the Dramble — six k3s nodes at home:
+four Raspberry Pi 4s, a Compute Module 4 NAS node, and an amd64 nettop, all on
+v1.37.4. It has **one session that never ends**. Everything the athlete says
+lands in that single session — chat messages, the 06:30 morning check-in, and
+every activity that arrives by webhook — and kagent's session compaction is
+the coach's long-term memory: every ten turns, a summariser rewrites a
+"coaching memory" document that the model keeps reading. Tell it your legs
+were heavy near the end of a 10km and the next morning's check-in comes back:
 
 > Today is a rest day, plus 20 min of stretching with some extra calf care.
 > Yesterday's 10km earned it — let me know if the calves feel anything but fine.
 
-This is the build log of getting it there: a wire protocol that renamed
-itself, four platform bugs that only real hardware could find, and a memory
-design that had to be thrown away and rebuilt around what the agent platform
-actually exposes.
+It also keeps its own files. The agent reads and edits a workspace — a
+training `plan.md` and an `athlete.md` — through MCP tools, every write
+versioned in Postgres. During testing I mentioned a half marathon in ten
+weeks; it re-cut its own plan into base / specific / taper blocks and told me
+which days to move. The morning check-in, the post-run review, the plan: the
+coach maintains all three itself, from the same memory.
 
-![The kagent mark](/assets/images/kagent/logo-mark.png "The kagent project's mark. Image: kagent.dev, Apache-2.0.")
+A day in the life, once the work was done: a CronJob fires `send-event
+morning` at 06:30, the agent calls `get_training_state` and `plan_week`,
+decides what today is, and posts its under-40-word message. A run finishes,
+the watch posts JSON to `/event`, and a review comes back with pace computed
+(5:55 /km), judged against the plan it wrote. In between, chat — and a
+`coach memory` command that prints the whole two-way transcript so I can see
+what it actually remembers.
 
-## What the coach is, and whose it was
+## Where it came from
 
 I did not write this coach. [Adam Gordon Bell
-did](https://github.com/adamgordonbell/kagent-coach) — it is the demo from his
-KubeCon talk *"I Built an AI Running Coach"*, itself a rewrite of his earlier
-Lambda version ([ai-running-coach](https://github.com/adamgordonbell/ai-running-coach),
-where the entire memory mechanism was one tool call appending lines to a file
-in S3). His version targeted kagent 0.10. Mine is a fork ported to kagent
-1.0.1, and the split is deliberate:
+did](https://github.com/adamgordonbell/kagent-coach) — and his project has
+three generations worth telling, because the interesting part is what stayed
+the same.
 
-- **the fork** (`flakeman2/kagent-coach`) owns the app source, the tests, and
-  the image — CI runs pytest and ruff on every PR and pushes an arm64 image to
-  ghcr tagged `sha-<commit>`;
-- **the Dramble repo** owns the manifests, the image pin, and the runbook.
+**v1** was a Lambda demo for a talk: EventBridge at 6am, a Strava webhook, one
+Lambda, GPT-4o, Slack — about a dollar a month. Its entire memory mechanism
+was one tool call, `save_observation(text)`, appending a line to a markdown
+file in S3 that got concatenated into every future prompt. His real product,
+Momentum, is bigger — DynamoDB journals, a weekly summariser, training-load
+math from heart-rate streams — but the demo was deliberately the smallest
+thing that coaches.
 
-One repo per thing that changes, and a PR in each when the seam moves.
+**v2** was the same coach rebuilt on kagent for a KubeCon talk: one long-lived
+session, compaction as memory instead of S3 appends, the agent platform
+doing what the AWS glue used to do. Written against kagent 0.10.
 
-On the platform side, kagent 1.0 is a real agent runtime: CRDs for agents and
-harnesses, a controller, and Agent Substrate — actors that run inside gVisor
-sandboxes provisioned through a per-node agent, speaking the A2A protocol to
-the outside. The coach itself is two workloads: the **agent** (the LLM, its
-tools, the sandbox) and a small **coach service** I run next to it that serves
-MCP tools (`get_training_state`, `plan_week`), receives the activity webhook,
-and posts replies. The agent calls back into the service over MCP; the
-service forwards turns to the agent over A2A. Postgres holds the activities
-and the platform's session state, reached over mTLS with client certificates
-projected from Kubernetes PodCertificates.
+**v3** is my fork. kagent 1.0 had come out and nothing about v2 worked against
+it, so the week's job was porting it — and running it on ARM Pis instead of
+wherever the demos run. The fork is deliberate seam-cutting: **the fork repo
+owns the app source, the tests, and the image** (CI runs pytest and ruff on
+every PR, pushes an arm64 build to ghcr tagged `sha-<commit>`), and **the
+Dramble repo owns the manifests, the image pin, and the runbook**. One repo
+per thing that changes; a PR on each side of the seam when it moves.
 
-The model is a `ModelConfig`, provider-neutral: it currently points at the
-OpenCode inference endpoint, with OpenRouter as the documented fallback.
+Same coach, three substrates. What survived every generation is the design
+that matters: one conversation, everything the athlete says goes into it, and
+something distills it into memory.
+
+## What kagent is
+
+kagent is a Kubernetes-native agent platform: Agents, Harnesses and
+ModelConfigs are CRDs; a controller reconciles them; and Agent Substrate runs
+each agent as an *actor* — a gVisor-sandboxed process provisioned through a
+per-node daemon, reached from outside over the A2A protocol. Agents call
+tools over MCP (the coach's own service is one of its tool servers, and the
+loop closes: the service sends turns to the agent over A2A, the agent calls
+back for tools over MCP). The model is a `ModelConfig`, provider-neutral —
+ours points at the OpenCode inference endpoint, with OpenRouter as a
+documented, re-sealable fallback.
 
 ![kagent's architecture](/assets/images/kagent/arch.png "kagent's architecture, as the project draws it: Kubernetes CRDs in, A2A protocol out, agents running sandboxed. Image: the kagent project (kagent-dev/kagent), Apache-2.0.")
 
-## The wire protocol renamed itself
+Installing it was deliberately unglamorous: eight Argo CD Applications, one
+wave at a time — CRDs, namespace prereqs, the PodCertificate infrastructure,
+Postgres, the per-node atelet, Substrate itself, kagent, and finally the
+coach. Three steps could not be plain Gitops and are scripts instead:
+identity bootstrap (the certificates and trust bundles the whole platform
+mutually authenticates with), secrets (the model API key, sealed), and the
+database (roles and schemas, with every login `passwordless` — the only
+authentication Postgres trusts here is the client certificate). When all
+eight applications reported Synced and Healthy, the cluster had gained an
+agent platform — and then the week's real work started, because everything
+after "installed" broke.
 
-The port from 0.10 looked done. The A2A URL prefix had changed
-(`/api/a2a/...` → `/agents/{namespace}/{name}`), 1.0 requires an
-`A2A-Version: 1.0` header the old client never sent, and session context IDs
-are now UUIDs of real Session objects — all handled, all verified against
-source. Then I minted the session, wired its UUID into both pod specs, and
-sent the first real turn:
+## What broke
 
-```
-$ kubectl -n coach exec deploy/coach -- coach chat "Hello coach"
-coach.a2a.CoachError: a2a error: method not found
-```
+**Postgres would not stay up — five crashes before the design changed.** The
+official postgres image's entrypoint orchestrates itself: gosu re-execs from
+root down to the postgres user, `pg_ctl` starts a temporary server and
+signals it. On this runtime, the gosu re-exec hangs at 100% CPU without
+forking; `pg_ctl`'s own signalling returns `Permission denied`; and postgres
+18's new async-I/O subsystem parks forever in `epoll_wait`. The SQL engine
+itself never misbehaved once — only the supervision around it died. The fix
+was to delete the supervision: `postgres:17-alpine`, a one-shot init
+container runs `initdb` once into the volume, and the main container execs
+`postgres` as **PID 1**. Kubernetes is the supervisor; kubelet's SIGTERM is
+the postmaster's native fast-shutdown. Along the way the probes were
+rewritten to match reality: `pg_isready` exit 2 means dead, exit 1 means
+*recovering* — and crash recovery on Pi storage takes minutes, so anything
+that kills a "recovering" database is itself the outage.
 
-kagent 1.0.1 ships a2a-go v2.7.0, and it renamed the **entire JSON-RPC
-surface** to mirror its gRPC binding. The old names are not deprecated
-aliases; they are hard server-side errors:
+**A kernel bug wore a containerd costume.** The vendored containerd AppArmor
+profile dropped a signal permission, and anything under default confinement
+could stall on signal delivery. The ugly part: containerd never replaces an
+already-loaded profile, so shipping the fix in an image does nothing — the
+corrected profile had to be applied at the kernel, with `apparmor_parser`,
+on all six nodes. The proper fix shipped upstream in k3s v1.37.4 (containerd
+v2.3.8-k3s1), which is why the cluster took that hop at all. The vendored
+profile now lives in the repo and both node-install scripts install it.
+
+**ARMv8.0 is not ARM.** An init Job used an Amazon-Linux-based image and died
+with `Fatal glibc error` before running a single command: its glibc wants
+ARMv8.2 with the crypto extensions — Graviton-class — and the Pi 4 / CM4's
+Cortex-A72 is ARMv8.0. The rule the repo now records: on this cluster,
+prefer musl or static images; treat any Amazon-Linux image as Graviton-only.
+
+**Python is picky about key files.** The PodCertificate projects its client
+key group-readable (0640), and libpq refuses a private key with any group or
+world bits. A one-shot init container now installs 0600 copies, and a
+sidecar refreshes them when the projections rotate.
+
+**And the wire protocol renamed itself.** The port from kagent 0.10 looked
+done — new URL prefix, the required `A2A-Version: 1.0` header, session IDs
+as UUIDs, all handled and source-verified. The first live turn failed
+anyway: `a2a error: method not found`. kagent 1.0.1 ships a2a-go v2.7.0,
+which renamed the entire JSON-RPC surface to mirror its gRPC binding — and the
+old names are hard errors, not aliases:
 
 | kagent 0.10 | kagent 1.0 |
 |---|---|
@@ -102,132 +166,65 @@ aliases; they are hard server-side errors:
 | `completed` / `input-required` | `TASK_STATE_COMPLETED` / `TASK_STATE_INPUT_REQUIRED` |
 | bare Task result | wrapped in `{"task": …}` or `{"message": …}` |
 
-I found them the honest way, one probe at a time against the live gateway:
+I found them one probe at a time against the live gateway: `METHOD_NOT_FOUND`
+on `message/send`; `"message role cannot be unspecified"` on `role: user`;
+then `SendMessage` + `ROLE_USER` + flat parts → HTTP 200 in 33 seconds and
+the coach's first real reply. The client speaks the v1 names now, and a
+regression test pins every request shape. The lesson earned its own line in
+the repo docs: **a version header is not a port.** Ports are verified
+against the live server, wire shape by wire shape, or they are not verified.
 
-```
-method message/send                → -32601 METHOD_NOT_FOUND
-method SendMessage, role "user"    → -32602 "message role cannot be unspecified"
-method SendMessage, ROLE_USER,
-      flat parts                   → HTTP 200 in 33 s, TASK_STATE_COMPLETED
-```
+**Then the memory moved somewhere I couldn't read.** The old `coach memory`
+command printed the session's compaction summary straight from kagent's
+Postgres. In 1.0.1 that is structurally impossible: the ADK-level session —
+tool calls and compaction summaries included — lives in a SQLite database on
+the actor's durable volume, *inside the gVisor sandbox*, and the
+controller's session API exposes no event access at all. What the controller
+does serve is the A2A projection of every turn, so `coach memory` was
+rewritten around it: one `ListTasks` call with `includeArtifacts` returns
+the whole two-way transcript — every user message, every reply, the token
+cost of each turn. The summariser still runs every ten turns; its output
+shapes the coach from inside. The transcript shows the conversation it
+shaped.
 
-That third probe returned the coach's first real reply. The client in the
-fork now speaks the v1 names, and a regression test pins every request shape
-so this exact drift can never silently return.
-
-The lesson generalises: **a version header is not a port.** "Sends the
-required header" was true and useless. Ports are verified against the live
-server, wire shape by wire shape, or they are not verified.
-
-## The bugs qemu cannot find
-
-Every one of these passed under arm64 emulation on my workstation. Every one
-of them died on real hardware. That is not a coincidence — it is the theme of
-the whole upgrade.
-
-- **The AppArmor signal bug** (upstream [k3s#15079]): the vendored containerd
-  AppArmor profile dropped a signal permission, so anything relying on
-  default AppArmor confinement (including gVisor worker startup paths) could
-  stall on signal delivery. The fix is a corrected profile applied with
-  `apparmor_parser -r` on every node — kernel-level, because containerd never
-  replaces an already-loaded profile, no matter what the image ships. All six
-  nodes carry the fixed profile now, and both install scripts install it.
-- **The official postgres image cannot supervise itself here.** The gosu
-  root→postgres re-exec hangs at 100% CPU without forking; `pg_ctl`
-  signalling its own temporary server returns `Permission denied`; postgres
-  18's new async-I/O subsystem parks forever in `epoll_wait`. The SQL engine
-  itself is fine — it is specifically the image entrypoint's process
-  orchestration that this runtime kills. So the manifest removes all of it:
-  `postgres:17-alpine`, a one-shot init container runs `initdb` once into the
-  volume, and the main container execs `postgres` as **PID 1**. Kubernetes is
-  the supervisor; kubelet's SIGTERM is the postmaster's native fast-shutdown.
-- **ARMv8.0 versus Graviton images:** Amazon-Linux-based images (glibc tuned
-  for ARMv8.2 with the crypto extensions) die with `Fatal glibc error` on the
-  Pi 4 / CM4's Cortex-A72, which is ARMv8.0. The rule this cluster now
-  follows: prefer musl or static images; treat any Amazon-Linux image as
-  Graviton-only.
-- **psycopg refuses projected client keys:** the PodCertificate projection is
-  group-readable (0640), and libpq rejects a private key with any group or
-  world bits. A one-shot init container installs 0600 copies, and a reloader
-  sidecar refreshes them when the projected files rotate.
-
-The meta-rule, now written into the repo's docs: **distrust a clean
-qemu-emulated test. It can pass exactly where real hardware fails.**
+Every failure above shares one property: **each one passed under qemu
+emulation on my workstation before dying on real hardware.** That rule is
+written down too: distrust a clean emulated test; it can pass exactly where
+the Pis fail.
 
 ## The last mile
 
-With the wire fixed, the remaining work was making the coach conversational.
-The session was minted once through the controller's gRPC API and came back
-`RUNTIME_STATE_READY` on the first try — which quietly closed the last
-infrastructure question of the whole project: **gVisor sandboxing works on
-arm64 Pi kernels**, because that state means the actor's sandbox really
-provisioned through the node agent. No emulation involved.
+With the platform solid, making the coach conversational took a day. The
+session was minted once through the controller's gRPC API and came back
+`RUNTIME_STATE_READY` on the first try — which quietly closed the project's
+last open infrastructure question: **gVisor sandboxing works on arm64 Pi
+kernels**, because that state means an actor sandbox really provisioned on a
+Pi. Then all three senders, verified live: chat that remembered the previous
+turn's heavy legs; the morning check-in that called its tools and asked
+about my calves; the webhook that computed pace, judged the effort against
+its own plan, and caught the duplicate that opens this post.
 
-Then all three senders, verified live:
+A turn costs 30–90 seconds on the Pis and 11k–36k tokens so far — numbers
+`coach memory` prints, so the compaction's effect on the curve will be
+visible the day it lands. The session's idle timeout is a year, because the
+default seven days would quietly lobotomise the coach every week.
 
-- **chat** — a real conversation, and it remembered the previous turn's 10km
-  and heavy legs without being reminded;
-- **the morning check-in** — the agent called its MCP tools first
-  (`get_training_state`, `plan_week`, reading and editing its own `plan.md`
-  workspace), then wrote the day's message in the required under-40-words
-  house style;
-- **the webhook** — a 42-minute, 7.1 km run came back as a review with pace
-  computed (5:55 /km), judged against the plan it had written for itself, and
-  the duplicate-catch that opens this post.
+And the dashboard is now public-ish: `kagent.devinflake.com`, behind the
+same admin password as the rest of the tools, linked from the homepage. The
+internet noticed in twenty-five seconds — a scanner asked the new subdomain
+for `/terraform.tfstate`, `/backup.zip` and `/.env.production`, and the
+shared credential turned every one away. Exposing an agent platform is not a
+decision to make casually; the repo's docs now record exactly what the
+trade-off is and what the upgrade path (real auth, OAuth) looks like.
 
-## The memory, redesigned
+## What is left
 
-The 0.10 version of `coach memory` printed the session's latest compaction
-summary, read straight out of kagent's Postgres as JSON. In 1.0.1 that is
-**structurally impossible**: the ADK-level session — tool calls and
-compaction summaries included — lives in a SQLite database on the actor's
-durable volume, *inside the gVisor sandbox*, and the controller's session API
-exposes no event access at all. Nothing outside the actor can read it. That
-is an upstream gap worth filing, and I may file it.
-
-What the controller *does* serve is the A2A projection of every turn, over
-the same gateway the senders use:
-
-```
-$ kubectl -n coach exec deploy/coach -- coach memory
-session 01a294f6-…: 5 turn(s)
-    1. 2026-12-20 19:47    11225 tok  Hello coach, I just finished a 10km run…
-    2. 2026-12-20 20:09    18841 tok  Good morning coach. Quick update…
-    3. 2026-12-20 20:09    22935 tok  [event] morning check-in, Sunday Dec 20…
-    4. 2026-12-20 20:11    35729 tok  [event] activity 1 arrived: Lunch run…
-    5. 2026-12-20 20:12    23002 tok  [event] activity 2 arrived: Run · 30 min…
-
-last 3 exchange(s):
-…both directions of each turn, verbatim
-```
-
-One `ListTasks` call with `includeArtifacts` returns the entire two-way
-transcript — what was said, what was answered, and the token cost of every
-turn. That is what `coach memory` prints now. The compaction summary itself
-stays inside the actor, but the harness still compacts — interval 10,
-overlap 2, and a custom summariser prompt that begins *"You maintain the
-long-term coaching memory for one athlete… Rewrite the memory so it is
-current."* The first summary lands after the tenth invocation. The memory
-shapes the coach; the transcript shows the conversation it shaped.
-
-## What it costs, and what is left
-
-A turn takes 30–90 seconds on the Pis, which is fine for a coach that talks
-to you a few times a day. Token counts per turn run 11k–36k so far and are
-visible in the transcript — the compaction should flatten that curve right
-about when the session gets interesting.
-
-Still open, tracked in the repo's docs: the `ask_user` answer path (it fires
-only when a turn parks `input-required`, and no turn has yet), the
+Small, honest things, all tracked in the repo: the `ask_user` answer path
+(fires only when a turn parks `input-required`, and none has yet), the
 tail-retention threshold decision, and resource sizing under sustained
-traffic. And as of this week the kagent dashboard is up at
-`kagent.devinflake.com`, behind the same admin password as the other tools —
-so the session, the turns, and the token counts are one login away. The
-internet noticed immediately: twenty-five seconds after the subdomain first
-answered, a scanner had already asked it for `/terraform.tfstate`,
-`/backup.zip` and `/.env.production`. The shared credential turned every one
-of them away. Exposing an AI agent platform is not a decision to make
-casually; the repo's docs now say exactly what the trade-off is.
+traffic. The first compaction summary lands after the tenth invocation —
+with a daily check-in, about a week from launch day. I'm curious what the
+coach decides to remember.
 
 The same coach has now run on three generations of substrate: Lambda glue,
 kagent 0.10, and kagent 1.0 on ARM at home. Its memory went from one S3
