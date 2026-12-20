@@ -41,6 +41,8 @@ itself, four platform bugs that only real hardware could find, and a memory
 design that had to be thrown away and rebuilt around what the agent platform
 actually exposes.
 
+![The kagent mark](/assets/images/kagent/logo-mark.png "The kagent project's mark. Image: kagent.dev, Apache-2.0.")
+
 ## What the coach is, and whose it was
 
 I did not write this coach. [Adam Gordon Bell
@@ -71,6 +73,8 @@ projected from Kubernetes PodCertificates.
 
 The model is a `ModelConfig`, provider-neutral: it currently points at the
 OpenCode inference endpoint, with OpenRouter as the documented fallback.
+
+![kagent's architecture](/assets/images/kagent/arch.png "kagent's architecture, as the project draws it: Kubernetes CRDs in, A2A protocol out, agents running sandboxed. Image: the kagent project (kagent-dev/kagent), Apache-2.0.")
 
 ## The wire protocol renamed itself
 
@@ -218,7 +222,12 @@ only when a turn parks `input-required`, and no turn has yet), the
 tail-retention threshold decision, and resource sizing under sustained
 traffic. And as of this week the kagent dashboard is up at
 `kagent.devinflake.com`, behind the same admin password as the other tools —
-so the session, the turns, and the token counts are one login away.
+so the session, the turns, and the token counts are one login away. The
+internet noticed immediately: twenty-five seconds after the subdomain first
+answered, a scanner had already asked it for `/terraform.tfstate`,
+`/backup.zip` and `/.env.production`. The shared credential turned every one
+of them away. Exposing an AI agent platform is not a decision to make
+casually; the repo's docs now say exactly what the trade-off is.
 
 The same coach has now run on three generations of substrate: Lambda glue,
 kagent 0.10, and kagent 1.0 on ARM at home. Its memory went from one S3
