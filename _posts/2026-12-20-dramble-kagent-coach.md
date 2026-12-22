@@ -65,6 +65,8 @@ the watch posts JSON to `/event`, and a review comes back with pace computed
 `coach memory` command that prints the whole two-way transcript so I can see
 what it actually remembers.
 
+![The coach in Telegram](/assets/images/kagent/kagent-coach-telegram.jpg "The coach talking in Telegram: everything the athlete sends goes into the one session, and every scheduled message arrives in the same chat.")
+
 ## Where it came from
 
 Learning a platform goes faster with a known-good application to port than
